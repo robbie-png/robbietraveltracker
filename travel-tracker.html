@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Robbie's Travel Tracker</title>
+
+    <!-- Leaflet CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+
+    <!-- Geoapify Autocomplete CSS -->
+    <link rel="stylesheet" href="https://unpkg.com/@geoapify/geocoder-autocomplete@^1/styles/minimal.css" />
+
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            background: #f5f5f5;
+        }
+
+        /* Header with Add Trip Form */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px 20px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.2);
+            z-index: 1000;
+        }
+
+        .header h1 {
+            font-size: 1.5rem;
+            margin-bottom: 12px;
+        }
+
+        .add-trip-form {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .form-group label {
+            font-size: 0.75rem;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            opacity: 0.9;
+        }
+
+        .form-group input[type="date"],
+        .form-group input[type="text"],
+        .form-group select {
+            padding: 8px 12px;
+            border: none;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            background: white;
+        }
+
+        #location-input {
+            min-width: 200px;
+        }
+
+        #trip-name {
+            min-width: 180px;
+        }
+
+        #trip-purpose {
+            min-width: 100px;
+        }
+
+        /* Override Geoapify styles */
+        .geoapify-autocomplete-input {
+            padding: 8px 12px !important;
+            border: none !important;
+            border-radius: 6px !important;
+            font-size: 0.9rem !important;
+            width: 100% !important;
+        }
+
+        .geoapify-autocomplete-items {
+            border-radius: 6px !important;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.15) !important;
+        }
+
+        .add-btn {
+            background: #4CAF50;
+            color: white;
+            border: none;
+            padding: 10px 24px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        .add-btn:hover {
+            background: #45a049;
+        }
+
+        /* Main Content */
+        .main-content {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Map Container */
+        #map {
+            flex: 1;
+            min-height: 400px;
+        }
+
+        /* Itinerary Panel */
+        .itinerary-panel {
+            width: 320px;
+            background: white;
+            box-shadow: -2px 0 10px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-header {
+            background: #f8f9fa;
+            padding: 15px 20px;
+            border-bottom: 1px solid #e9ecef;
+        }
+
+        .panel-header h2 {
+            font-size: 1.1rem;
+            color: #333;
+        }
+
+        .trip-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 10px;
+        }
+
+        .trip-item {
+            background: #f8f9fa;
+            border-radius: 8px;
+            padding: 12px 15px;
+            margin-bottom: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border-left: 4px solid #667eea;
+            position: relative;
+        }
+
+        .trip-item:hover {
+            background: #e9ecef;
+            transform: translateX(4px);
+        }
+
+        .trip-item.past {
+            opacity: 0.7;
+        }
+
+        .trip-item.work {
+            border-left-color: #f59e0b;
+        }
+
+        .trip-item.personal {
+            border-left-color: #10b981;
+        }
+
+        .trip-name {
+            font-weight: 600;
+            color: #333;
+            margin-bottom: 2px;
+            padding-right: 25px;
+        }
+
+        .trip-location {
+            font-size: 0.85rem;
+            color: #666;
+            margin-bottom: 2px;
+        }
+
+        .trip-dates {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        .trip-purpose-badge {
+            display: inline-block;
+            font-size: 0.65rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            text-transform: uppercase;
+            font-weight: 600;
+            margin-top: 4px;
+        }
+
+        .trip-purpose-badge.work {
+            background: #fef3c7;
+            color: #b45309;
+        }
+
+        .trip-purpose-badge.personal {
+            background: #d1fae5;
+            color: #047857;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            background: none;
+            border: none;
+            color: #dc3545;
+            cursor: pointer;
+            font-size: 1.2rem;
+            opacity: 0;
+            transition: opacity 0.2s;
+            padding: 2px 6px;
+        }
+
+        .trip-item:hover .delete-btn {
+            opacity: 1;
+        }
+
+        .delete-btn:hover {
+            color: #a71d2a;
+        }
+
+        .edit-btn {
+            position: absolute;
+            top: 10px;
+            right: 35px;
+            background: none;
+            border: none;
+            color: #667eea;
+            cursor: pointer;
+            font-size: 0.9rem;
+            opacity: 0;
+            transition: opacity 0.2s;
+            padding: 2px 6px;
+        }
+
+        .trip-item:hover .edit-btn {
+            opacity: 1;
+        }
+
+        .edit-btn:hover {
+            color: #4c5fd5;
+        }
+
+        /* Edit Modal */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.5);
+            z-index: 2000;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            width: 400px;
+            max-width: 90%;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        .modal h3 {
+            margin-bottom: 20px;
+            color: #333;
+        }
+
+        .modal .form-group {
+            margin-bottom: 15px;
+        }
+
+        .modal .form-group label {
+            color: #333;
+            opacity: 1;
+            font-weight: 500;
+            margin-bottom: 6px;
+            display: block;
+        }
+
+        .modal .form-group input,
+        .modal .form-group select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid #ddd;
+            border-radius: 6px;
+            font-size: 0.95rem;
+        }
+
+        .modal-buttons {
+            display: flex;
+            gap: 10px;
+            margin-top: 20px;
+            justify-content: flex-end;
+        }
+
+        .modal-btn {
+            padding: 10px 20px;
+            border-radius: 6px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+        }
+
+        .modal-btn.cancel {
+            background: #e9ecef;
+            color: #333;
+        }
+
+        .modal-btn.save {
+            background: #667eea;
+            color: white;
+        }
+
+        .modal-btn:hover {
+            opacity: 0.9;
+        }
+
+        /* Map Popup */
+        .leaflet-popup-content {
+            margin: 12px 15px;
+        }
+
+        .popup-location {
+            font-weight: 600;
+            font-size: 1rem;
+            margin-bottom: 4px;
+        }
+
+        .popup-dates {
+            color: #666;
+            font-size: 0.9rem;
+        }
+
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 40px 20px;
+            color: #666;
+        }
+
+        .empty-state svg {
+            width: 64px;
+            height: 64px;
+            margin-bottom: 15px;
+            opacity: 0.5;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .main-content {
+                flex-direction: column-reverse;
+            }
+
+            .itinerary-panel {
+                width: 100%;
+                height: 200px;
+            }
+
+            .add-trip-form {
+                flex-direction: column;
+            }
+
+            #location-input {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Header with Add Trip Form -->
+    <header class="header">
+        <h1>🌍 Robbie's Travel Tracker</h1>
+        <form class="add-trip-form" id="add-trip-form">
+            <div class="form-group">
+                <label>Trip Name</label>
+                <input type="text" id="trip-name" placeholder="e.g., Team Offsite" required>
+            </div>
+            <div class="form-group">
+                <label>Location</label>
+                <div id="location-input"></div>
+            </div>
+            <div class="form-group">
+                <label>Purpose</label>
+                <select id="trip-purpose" required>
+                    <option value="work">Work</option>
+                    <option value="personal">Personal</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Start Date</label>
+                <input type="date" id="start-date" required>
+            </div>
+            <div class="form-group">
+                <label>End Date</label>
+                <input type="date" id="end-date" required>
+            </div>
+            <button type="submit" class="add-btn">+ Add Trip</button>
+        </form>
+    </header>
+
+    <!-- Main Content -->
+    <div class="main-content">
+        <!-- Map -->
+        <div id="map"></div>
+
+        <!-- Itinerary Panel -->
+        <aside class="itinerary-panel">
+            <div class="panel-header">
+                <h2>📅 My Itinerary</h2>
+            </div>
+            <div class="trip-list" id="trip-list">
+                <!-- Trips will be rendered here -->
+            </div>
+        </aside>
+    </div>
+
+    <!-- Edit Modal -->
+    <div class="modal-overlay" id="edit-modal">
+        <div class="modal">
+            <h3>Edit Trip</h3>
+            <input type="hidden" id="edit-trip-id">
+            <div class="form-group">
+                <label>Trip Name</label>
+                <input type="text" id="edit-trip-name">
+            </div>
+            <div class="form-group">
+                <label>Location</label>
+                <input type="text" id="edit-trip-location" readonly style="background: #f5f5f5; cursor: not-allowed;">
+            </div>
+            <div class="form-group">
+                <label>Purpose</label>
+                <select id="edit-trip-purpose">
+                    <option value="work">Work</option>
+                    <option value="personal">Personal</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Start Date</label>
+                <input type="date" id="edit-start-date">
+            </div>
+            <div class="form-group">
+                <label>End Date</label>
+                <input type="date" id="edit-end-date">
+            </div>
+            <div class="modal-buttons">
+                <button class="modal-btn cancel" onclick="closeEditModal()">Cancel</button>
+                <button class="modal-btn save" onclick="saveEdit()">Save Changes</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <!-- Geoapify Autocomplete JS -->
+    <script src="https://unpkg.com/@geoapify/geocoder-autocomplete@^1/dist/index.min.js"></script>
+
+    <script>
+        // ===========================================
+        // CONFIGURATION - Add your Geoapify API key here
+        // Get a free key at: https://www.geoapify.com/
+        // ===========================================
+        const GEOAPIFY_API_KEY = '44323f2a990a4e168f165aab8550e9fb';
+
+        // ===========================================
+        // Initial trips data (pre-populated)
+        // ===========================================
+        const initialTrips = [
+            {
+                id: 1,
+                name: '2025 SKO',
+                location: 'San Francisco, CA',
+                lat: 37.7749,
+                lng: -122.4194,
+                purpose: 'work',
+                startDate: '2025-02-20',
+                endDate: '2025-02-28'
+            },
+            {
+                id: 2,
+                name: 'Skiing with Chuck',
+                location: 'Salt Lake City, Utah',
+                lat: 40.7608,
+                lng: -111.8910,
+                purpose: 'personal',
+                startDate: '2025-02-28',
+                endDate: '2025-03-03'
+            },
+            {
+                id: 3,
+                name: 'Annual Work Trip',
+                location: 'San Francisco, CA',
+                lat: 37.7749,
+                lng: -122.4194,
+                purpose: 'work',
+                startDate: '2025-03-03',
+                endDate: '2025-03-07'
+            },
+            {
+                id: 4,
+                name: 'Disney World with Izzy, Mateo and Hana',
+                location: 'Orlando, FL',
+                lat: 28.5383,
+                lng: -81.3792,
+                purpose: 'personal',
+                startDate: '2025-03-10',
+                endDate: '2025-03-16'
+            },
+            {
+                id: 5,
+                name: 'Return Home',
+                location: 'New York, NY',
+                lat: 40.7128,
+                lng: -74.0060,
+                purpose: 'personal',
+                startDate: '2025-03-17',
+                endDate: '2025-03-24'
+            }
+        ];
+
+        // ===========================================
+        // App State
+        // ===========================================
+        let trips = [];
+        let markers = {};
+        let selectedLocation = null;
+
+        // ===========================================
+        // Initialize Map
+        // ===========================================
+        const map = L.map('map').setView([39.8283, -98.5795], 4); // Centered on USA
+
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+        }).addTo(map);
+
+        // Custom marker icon based on purpose
+        const purposeColors = {
+            work: '#f59e0b',      // Yellow
+            personal: '#10b981'   // Green
+        };
+
+        const createMarkerIcon = (purpose, isPast) => {
+            const color = isPast ? '#adb5bd' : (purposeColors[purpose] || '#667eea');
+            return L.divIcon({
+                className: 'custom-marker',
+                html: `<div style="
+                    background: ${color};
+                    width: 24px;
+                    height: 24px;
+                    border-radius: 50%;
+                    border: 3px solid white;
+                    box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+                "></div>`,
+                iconSize: [24, 24],
+                iconAnchor: [12, 12]
+            });
+        };
+
+        // ===========================================
+        // Initialize Geoapify Autocomplete
+        // ===========================================
+        let autocomplete = null;
+        try {
+            autocomplete = new autocompleteInput.GeocoderAutocomplete(
+                document.getElementById('location-input'),
+                GEOAPIFY_API_KEY,
+                {
+                    placeholder: 'Enter a city or place...',
+                    type: 'city',
+                    limit: 5
+                }
+            );
+
+            autocomplete.on('select', (location) => {
+                if (location) {
+                    selectedLocation = {
+                        name: location.properties.formatted,
+                        lat: location.properties.lat,
+                        lng: location.properties.lon
+                    };
+                }
+            });
+
+            autocomplete.on('suggestions', (suggestions) => {
+                // Handle suggestions if needed
+            });
+        } catch (e) {
+            console.error('Autocomplete failed to initialize:', e);
+            // Add a simple text input as fallback
+            document.getElementById('location-input').innerHTML = '<input type="text" id="location-fallback" placeholder="Enter city name..." style="padding: 8px 12px; border: none; border-radius: 6px; font-size: 0.9rem; width: 100%;">';
+        }
+
+        // ===========================================
+        // Data Management
+        // ===========================================
+        function loadTrips() {
+            // Force reset to initial trips (clears any old localStorage data)
+            localStorage.removeItem('travelTrips');
+            trips = [...initialTrips];
+            saveTrips();
+        }
+
+        function saveTrips() {
+            localStorage.setItem('travelTrips', JSON.stringify(trips));
+        }
+
+        function addTrip(trip) {
+            trip.id = Date.now();
+            trips.push(trip);
+            trips.sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+            saveTrips();
+            renderAll();
+        }
+
+        function deleteTrip(id) {
+            trips = trips.filter(t => t.id !== id);
+            saveTrips();
+            renderAll();
+        }
+
+        // ===========================================
+        // Rendering
+        // ===========================================
+        function formatDate(dateStr) {
+            const date = new Date(dateStr + 'T00:00:00');
+            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+        }
+
+        function getTripStatus(trip) {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const start = new Date(trip.startDate + 'T00:00:00');
+            const end = new Date(trip.endDate + 'T00:00:00');
+
+            if (today > end) return 'past';
+            if (today >= start && today <= end) return 'current';
+            return 'future';
+        }
+
+        function renderTripList() {
+            const listEl = document.getElementById('trip-list');
+
+            if (trips.length === 0) {
+                listEl.innerHTML = `
+                    <div class="empty-state">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                        </svg>
+                        <p>No trips planned yet.<br>Add your first adventure!</p>
+                    </div>
+                `;
+                return;
+            }
+
+            listEl.innerHTML = trips.map(trip => {
+                const status = getTripStatus(trip);
+                const purposeClass = trip.purpose || 'work';
+                return `
+                    <div class="trip-item ${status} ${purposeClass}" data-id="${trip.id}" onclick="focusTrip(${trip.id})">
+                        <div class="trip-name">${trip.name || trip.location}</div>
+                        <div class="trip-location">${trip.location}</div>
+                        <div class="trip-dates">${formatDate(trip.startDate)} - ${formatDate(trip.endDate)}</div>
+                        <span class="trip-purpose-badge ${purposeClass}">${purposeClass}</span>
+                        <button class="edit-btn" onclick="event.stopPropagation(); openEditModal(${trip.id})" title="Edit trip">✎</button>
+                        <button class="delete-btn" onclick="event.stopPropagation(); deleteTrip(${trip.id})" title="Delete trip">×</button>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function renderMarkers() {
+            // Clear existing markers
+            Object.values(markers).forEach(m => map.removeLayer(m));
+            markers = {};
+
+            // Add markers for each trip
+            trips.forEach(trip => {
+                const status = getTripStatus(trip);
+                const isPast = status === 'past';
+
+                const marker = L.marker([trip.lat, trip.lng], {
+                    icon: createMarkerIcon(trip.purpose, isPast)
+                }).addTo(map);
+
+                marker.bindPopup(`
+                    <div class="popup-location" style="font-weight: bold;">${trip.name || trip.location}</div>
+                    <div style="color: #666; font-size: 0.9rem;">${trip.location}</div>
+                    <div class="popup-dates">${formatDate(trip.startDate)} - ${formatDate(trip.endDate)}</div>
+                    <span class="trip-purpose-badge ${trip.purpose}" style="display: inline-block; font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; text-transform: uppercase; font-weight: 600; margin-top: 4px; background: ${trip.purpose === 'work' ? '#fef3c7' : '#d1fae5'}; color: ${trip.purpose === 'work' ? '#b45309' : '#047857'};">${trip.purpose}</span>
+                `);
+
+                markers[trip.id] = marker;
+            });
+
+            // Fit map to show all markers
+            if (trips.length > 0) {
+                const group = new L.featureGroup(Object.values(markers));
+                map.fitBounds(group.getBounds().pad(0.1));
+            }
+        }
+
+        function renderAll() {
+            renderTripList();
+            renderMarkers();
+        }
+
+        // ===========================================
+        // Interactions
+        // ===========================================
+        function focusTrip(id) {
+            const trip = trips.find(t => t.id === id);
+            if (trip && markers[id]) {
+                map.setView([trip.lat, trip.lng], 10);
+                markers[id].openPopup();
+            }
+        }
+
+        // ===========================================
+        // Edit Modal Functions
+        // ===========================================
+        function openEditModal(id) {
+            const trip = trips.find(t => t.id === id);
+            if (!trip) return;
+
+            document.getElementById('edit-trip-id').value = id;
+            document.getElementById('edit-trip-name').value = trip.name || '';
+            document.getElementById('edit-trip-location').value = trip.location;
+            document.getElementById('edit-trip-purpose').value = trip.purpose || 'work';
+            document.getElementById('edit-start-date').value = trip.startDate;
+            document.getElementById('edit-end-date').value = trip.endDate;
+
+            document.getElementById('edit-modal').classList.add('active');
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-modal').classList.remove('active');
+        }
+
+        function saveEdit() {
+            const id = parseInt(document.getElementById('edit-trip-id').value);
+            const tripIndex = trips.findIndex(t => t.id === id);
+            if (tripIndex === -1) return;
+
+            const newStartDate = document.getElementById('edit-start-date').value;
+            const newEndDate = document.getElementById('edit-end-date').value;
+
+            if (new Date(newEndDate) < new Date(newStartDate)) {
+                alert('End date must be after start date');
+                return;
+            }
+
+            trips[tripIndex].name = document.getElementById('edit-trip-name').value;
+            trips[tripIndex].purpose = document.getElementById('edit-trip-purpose').value;
+            trips[tripIndex].startDate = newStartDate;
+            trips[tripIndex].endDate = newEndDate;
+
+            // Re-sort by date
+            trips.sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
+
+            saveTrips();
+            renderAll();
+            closeEditModal();
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('edit-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'edit-modal') {
+                closeEditModal();
+            }
+        });
+
+        // Form submission
+        document.getElementById('add-trip-form').addEventListener('submit', (e) => {
+            e.preventDefault();
+
+            if (!selectedLocation) {
+                alert('Please select a location from the suggestions');
+                return;
+            }
+
+            const startDate = document.getElementById('start-date').value;
+            const endDate = document.getElementById('end-date').value;
+
+            if (!startDate || !endDate) {
+                alert('Please select both start and end dates');
+                return;
+            }
+
+            if (new Date(endDate) < new Date(startDate)) {
+                alert('End date must be after start date');
+                return;
+            }
+
+            const tripName = document.getElementById('trip-name').value;
+            const tripPurpose = document.getElementById('trip-purpose').value;
+
+            addTrip({
+                name: tripName,
+                location: selectedLocation.name,
+                lat: selectedLocation.lat,
+                lng: selectedLocation.lng,
+                purpose: tripPurpose,
+                startDate: startDate,
+                endDate: endDate
+            });
+
+            // Reset form
+            document.getElementById('trip-name').value = '';
+            if (autocomplete) autocomplete.setValue('');
+            selectedLocation = null;
+            document.getElementById('trip-purpose').value = 'work';
+            document.getElementById('start-date').value = '';
+            document.getElementById('end-date').value = '';
+        });
+
+        // ===========================================
+        // Initialize App
+        // ===========================================
+        console.log('Initializing app...');
+        console.log('Initial trips:', initialTrips);
+        loadTrips();
+        console.log('Loaded trips:', trips);
+        renderAll();
+        console.log('Render complete');
+    </script>
+</body>
+</html>
